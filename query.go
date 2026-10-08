@@ -82,18 +82,33 @@ func unwrapStruct(p reflect.Type) reflect.Type {
 	return nil
 }
 
-// NewQuery returns a selector
-func NewQuery(query string, source, dest reflect.Type, values ...interface{}) (*Query, error) {
-	var err error
-	if unwrapStruct(source) == nil {
-		return nil, fmt.Errorf("invalid source type: %s", source.String())
+// NewQuery parses SQL once and compiles a selector.
+func NewQuery(SQL string, source, dest reflect.Type, values ...interface{}) (*Query, error) {
+	parsed, err := sqlparser.ParseQuery(SQL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse %w, %v", err, SQL)
 	}
-	ret := &Query{query: query, source: source, Binding: &node.Binding{}}
-	value := &node.Values{Values: values, Bindings: ret.Binding}
+	return NewQueryFromSelect(SQL, parsed, source, dest, values...)
+}
 
-	if ret.sel, err = sqlparser.ParseQuery(query); err != nil {
-		return nil, fmt.Errorf("failed to parse %w, %v", err, query)
+// NewQueryFromSelect compiles an already parsed SELECT without reparsing SQL.
+// The caller must not mutate parsed after this call; the query retains it.
+// SQL is retained for query identity and diagnostics, not parsed a second time.
+func NewQueryFromSelect(SQL string, parsed *query.Select, source, dest reflect.Type, values ...interface{}) (*Query, error) {
+	if unwrapStruct(source) == nil {
+		return nil, fmt.Errorf("invalid source type: %v", source)
 	}
+	if parsed == nil || parsed.From.X == nil || len(parsed.List) == 0 {
+		return nil, fmt.Errorf("StructQL requires a SELECT query with a source and projection")
+	}
+	for _, item := range parsed.List {
+		if item == nil || item.Expr == nil {
+			return nil, fmt.Errorf("StructQL requires a nonempty projection")
+		}
+	}
+	ret := &Query{query: SQL, sel: parsed, source: source, Binding: &node.Binding{}}
+	value := &node.Values{Values: values, Bindings: ret.Binding}
+	var err error
 	from := strings.Trim(sqlparser.Stringify(ret.sel.From.X), "`")
 	sel, err := sparser.ParseSelector(from)
 	if err != nil {
