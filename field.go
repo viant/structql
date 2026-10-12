@@ -76,6 +76,16 @@ func (f *field) translateStringToStrings(src unsafe.Pointer, dest unsafe.Pointer
 	*destSlice = append(*destSlice, srcValue)
 }
 
+// translateStringPtrToStrings aggregates values; nil pointers contribute no element.
+func (f *field) translateStringPtrToStrings(src, dest unsafe.Pointer) {
+	value := *(**string)(src)
+	if value == nil {
+		return
+	}
+	values := (*[]string)(dest)
+	*values = append(*values, *value)
+}
+
 func (f *field) translateStringPtrToStringsPtr(src unsafe.Pointer, dest unsafe.Pointer) {
 	srcValue := *(**string)(src)
 	if srcValue == nil {
@@ -117,6 +127,9 @@ func (f *field) computeCastedCopy() error {
 			}
 		case reflect.String:
 			f.cp = f.translateStringToStrings
+			if isSourcePtr && srcKind == reflect.String {
+				f.cp = f.translateStringPtrToStrings
+			}
 		case reflect.Ptr:
 			switch f.dest.Type.Elem().Elem().Kind() {
 			case reflect.Int, reflect.Uint, reflect.Int64, reflect.Uint64:
