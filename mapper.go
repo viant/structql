@@ -195,6 +195,8 @@ func mapSourceField(source reflect.Type, item *query.Item, fieldMap *field) erro
 				destName = fieldMap.src.Name
 			}
 			fieldMap.dest = &xunsafe.Field{Name: destName, Type: reflect.SliceOf(fieldMap.src.Type)}
+		default:
+			return fmt.Errorf("unsupported projection function %q: only ARRAY_AGG is supported", funName)
 		}
 
 	default:
@@ -207,7 +209,7 @@ func mapDestField(source reflect.Type, item *query.Item, fieldMap *field) error 
 	if fieldMap.dest != nil {
 		return nil
 	}
-	if fieldMap.dest = xunsafe.FieldByName(source, item.Alias); fieldMap.src == nil {
+	if fieldMap.dest = xunsafe.FieldByName(source, item.Alias); fieldMap.dest == nil {
 		return fmt.Errorf("failed to lookup dest field: '%s' at %s", item.Alias, source.String())
 	}
 	return nil
