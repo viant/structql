@@ -32,7 +32,7 @@ func TestQualifyExpr(t *testing.T) {
 			fieldType:   reflect.PtrTo(reflect.TypeOf("")),
 			values:      []interface{}{"abc"},
 			expr:        "Field1 = ?",
-			expect:      `Field1 != nil AND *Field1 == "abc"`,
+			expect:      `Field1 != nil && *Field1 == "abc"`,
 		},
 		{
 			description: "binary ptr is nil",

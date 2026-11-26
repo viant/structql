@@ -43,7 +43,7 @@ func qualifyExpr(holder string, node node.Node, lookup func(name string) *xunsaf
 			return nil
 		}
 		if fType.Kind() == reflect.Ptr && op != "is" {
-			output.WriteString(holder + name + " != nil AND *")
+			output.WriteString(holder + name + " != nil && *")
 		}
 		output.WriteString(holder + name)
 	case *expr.Placeholder:
