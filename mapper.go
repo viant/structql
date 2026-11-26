@@ -88,12 +88,10 @@ func (f *field) copy(src unsafe.Pointer, dest unsafe.Pointer) {
 		f.dest.SetValue(dest, source)
 		return
 	} else {
-		source := f.src.Interface(src)
-		src = xunsafe.AsPointer(source)
-		if f.dest.Offset > 0 {
-			d := f.dest.Interface(dest)
-			dest = xunsafe.AsPointer(d)
-		}
+		// Translators consume field storage, including the pointer slot itself.
+		// Interface extraction can dereference pointer values in newer xunsafe.
+		src = f.src.Pointer(src)
+		dest = f.dest.Pointer(dest)
 	}
 	f.translate(src, dest)
 }
@@ -153,6 +151,10 @@ func NewMapper(source reflect.Type, dest reflect.Type, sel *query.Select) (*Mapp
 			}
 			destFields = append(destFields, reflect.StructField{Name: fieldName, Type: fieldType, Tag: tag, PkgPath: pkgPath})
 			dest = reflect.StructOf(destFields)
+		}
+		if hasDest {
+			// ARRAY_AGG infers a destination only when no contract was supplied.
+			fieldMap.dest = nil
 		}
 		if err := mapDestField(dest, item, fieldMap); err != nil {
 			return nil, err

@@ -59,14 +59,35 @@ func (f *field) translateIntToInts(src unsafe.Pointer, dest unsafe.Pointer) {
 	*destSlice = append(*destSlice, srcValue)
 }
 
+// translateIntPtrToInts aggregates the pointed-to value rather than the
+// address stored in the field. Nil values contribute no aggregate element.
+func (f *field) translateIntPtrToInts(src unsafe.Pointer, dest unsafe.Pointer) {
+	value := *(**int)(src)
+	if value == nil {
+		return
+	}
+	values := (*[]int)(dest)
+	*values = append(*values, *value)
+}
+
 func (f *field) translateStringToStrings(src unsafe.Pointer, dest unsafe.Pointer) {
 	srcValue := *(*string)(src)
 	destSlice := (*[]string)(dest)
 	*destSlice = append(*destSlice, srcValue)
 }
 
+// translateStringPtrToStrings aggregates values; nil pointers contribute no element.
+func (f *field) translateStringPtrToStrings(src, dest unsafe.Pointer) {
+	value := *(**string)(src)
+	if value == nil {
+		return
+	}
+	values := (*[]string)(dest)
+	*values = append(*values, *value)
+}
+
 func (f *field) translateStringPtrToStringsPtr(src unsafe.Pointer, dest unsafe.Pointer) {
-	srcValue := (*string)(src)
+	srcValue := *(**string)(src)
 	if srcValue == nil {
 		return
 	}
@@ -75,7 +96,7 @@ func (f *field) translateStringPtrToStringsPtr(src unsafe.Pointer, dest unsafe.P
 }
 
 func (f *field) translateIntPtrToIntsPtr(src unsafe.Pointer, dest unsafe.Pointer) {
-	srcValue := (*int)(src)
+	srcValue := *(**int)(src)
 	if srcValue == nil {
 		return
 	}
@@ -101,8 +122,14 @@ func (f *field) computeCastedCopy() error {
 		switch f.dest.Type.Elem().Kind() {
 		case reflect.Int, reflect.Uint, reflect.Int64, reflect.Uint64:
 			f.cp = f.translateIntToInts
+			if isSourcePtr && srcKind == reflect.Int && f.dest.Type.Elem().Kind() == reflect.Int {
+				f.cp = f.translateIntPtrToInts
+			}
 		case reflect.String:
 			f.cp = f.translateStringToStrings
+			if isSourcePtr && srcKind == reflect.String {
+				f.cp = f.translateStringPtrToStrings
+			}
 		case reflect.Ptr:
 			switch f.dest.Type.Elem().Elem().Kind() {
 			case reflect.Int, reflect.Uint, reflect.Int64, reflect.Uint64:
